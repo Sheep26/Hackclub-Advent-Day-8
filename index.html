@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Audio Visualizer</title>
+    </head>
+    <body>
+        <div style="display: flex; flex-direction: column; align-items: center;">
+            <canvas id="canvas" style="position: absolute; height: 100svh; width: 100svw; z-index: -1; display: block; inset: 0;"></canvas>
+
+            <h1>Waveform Visualizer</h1>
+            <div style="display: flex;">
+                <label for="file">File: </label>
+                <input type="file" id="file" accept="audio/*">
+                <audio id="audio" controls></audio>
+            </div>
+        </div>
+
+        <style>
+            html, body {
+                background: rgb(25, 25, 25);
+                color: white;
+            }
+        </style>
+
+        <script>
+            const file = document.getElementById("file");
+            const audio = document.getElementById("audio");
+            const canvas = document.getElementById("canvas");
+            const ctx = canvas.getContext("2d");
+
+            const resolution = 1024;
+            const amplitude = 200;
+            const idleAmplitude = 48;
+
+            let audioCtx;
+            let analyzer;
+            let data = new Uint8Array(resolution/2).map(() => 128);
+
+            file.onchange = () => {
+                if (!file.files.length) return;
+
+                audio.src = URL.createObjectURL(file.files[0]);
+                audio.play();
+            };
+
+            audio.onplay = () => {
+                if (!audioCtx) {
+                    audioCtx = new AudioContext();
+
+                    const source = audioCtx.createMediaElementSource(audio);
+                    analyzer = audioCtx.createAnalyser();
+
+                    source.connect(analyzer);
+                    analyzer.connect(audioCtx.destination);
+
+                    analyzer.fftSize = resolution;
+                    analyzer.smoothingTimeConstant = 0.8;
+
+                    data = new Uint8Array(analyzer.frequencyBinCount);
+                }
+
+                audioCtx.resume();
+            };
+
+            function draw(timestamp) {
+                const t = timestamp / 1000;
+
+                if (analyzer && !audio.paused)
+                    analyzer.getByteTimeDomainData(data);
+                else {
+                    for (let i = 0; i < data.length; i++) {
+                        const angle = (i / data.length) * Math.PI * 2;
+                        const wave = Math.sin(angle * 2 - t * 3);
+                        const target = 128 + wave * 12;
+
+                        data[i] += (target - data[i]) * 0.08;
+                    }
+                }
+
+                const width = window.innerWidth;
+                const height = window.innerHeight;
+
+                const centerX = width / 2;
+                const centerY = height / 2;
+                const radius = Math.min(width, height) * 0.3;
+
+                ctx.clearRect(0, 0, width, height);
+                ctx.beginPath();
+
+                for (let i = 0; i <= data.length; i++) {
+                    const index = i % data.length;
+                    const angle = (index / data.length) * Math.PI * 2 - Math.PI / 2;
+
+                    const value = (data[index] - 128) / 128;
+                    const r = radius + value * (analyzer && !audio.paused ? amplitude : idleAmplitude);
+
+                    const x = centerX + Math.cos(angle) * r;
+                    const y = centerY + Math.sin(angle) * r;
+
+                    if (i)
+                        ctx.lineTo(x, y);
+                    else
+                        ctx.moveTo(x, y);
+                }
+
+                ctx.closePath();
+
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 8;
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+
+                const hue = (t * 80) % 360;
+                ctx.shadowColor = `hsl(${hue}, 100%, 50%)`;
+                ctx.shadowBlur = 15;
+
+                ctx.stroke();
+                lastFrame = Date.now();
+                requestAnimationFrame(draw);
+            }
+
+            function resizeCanvas() {
+                const dpr = window.devicePixelRatio || 1;
+
+                canvas.width = window.innerWidth * dpr;
+                canvas.height = window.innerHeight * dpr;
+
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            resizeCanvas();
+            window.addEventListener("resize", resizeCanvas);
+            requestAnimationFrame(draw);
+        </script>
+    </body>
+</html>
