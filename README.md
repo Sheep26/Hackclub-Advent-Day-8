@@ -7,4 +7,4 @@ I kinda threw it together rather quickly (and you can tell)
 
 ## Screenshots
 ![Screenshot of project](assets/Screenshot_20261223_170129.png)
-![Screenshot of DAW]
+![Screenshot of DAW](assets/daw.png)
