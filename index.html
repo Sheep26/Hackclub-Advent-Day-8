@@ -31,7 +31,7 @@
             const ctx = canvas.getContext("2d");
 
             const resolution = 1024;
-            const amplitude = 200;
+            const baseAmplitude = 200;
             const idleAmplitude = 48;
 
             let audioCtx;
@@ -64,6 +64,12 @@
                 audioCtx.resume();
             };
 
+            function getAmplitude() {
+                const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 951);
+
+                return (analyzer && !audio.paused) ? baseAmplitude * scale : idleAmplitude * scale;
+            }
+
             function draw(timestamp) {
                 const t = timestamp / 1000;
 
@@ -94,7 +100,7 @@
                     const angle = (index / data.length) * Math.PI * 2 - Math.PI / 2;
 
                     const value = (data[index] - 128) / 128;
-                    const r = radius + value * (analyzer && !audio.paused ? amplitude : idleAmplitude);
+                    const r = radius + value * getAmplitude();
 
                     const x = centerX + Math.cos(angle) * r;
                     const y = centerY + Math.sin(angle) * r;
@@ -129,7 +135,6 @@
 
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             }
-
             resizeCanvas();
             window.addEventListener("resize", resizeCanvas);
             requestAnimationFrame(draw);
